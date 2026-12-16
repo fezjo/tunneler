@@ -1,0 +1,13 @@
+{
+  "name": "tunneler-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run-all.mjs",
+    "profile": "node pipeline.mjs"
+  },
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "playwright-core": "1.63.0"
+  }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "tunneler-route-py"
+version = "1.0.0"
+edition = "2021"
+
+[lib]
+name = "tunneler_route"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.30.1", features = ["extension-module", "abi3-py39"] }
+tunneler-route = { path = "../rust" }

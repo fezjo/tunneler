@@ -1,0 +1,19 @@
+{
+  "server": "./tunneler-proboj",
+  "game_root": "proboj/matches",
+  "players": {
+    "alpha": {
+      "command": "./proboj/bots/pynimal.py",
+      "language": "py"
+    },
+    "bravo": {
+      "command": "./proboj/bots/pynimal.py",
+      "language": "py"
+    }
+  },
+  "timeout": {
+    "py": 0.1,
+    "cpp": 0.05
+  },
+  "disable_gzip": true
+}

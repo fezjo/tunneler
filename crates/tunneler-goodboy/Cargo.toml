@@ -1,0 +1,9 @@
+[package]
+name = "tunneler-goodboy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tunneler-core = { path = "../tunneler-core" }
+tunneler-route = { path = "../../route/rust" }

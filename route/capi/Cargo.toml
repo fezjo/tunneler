@@ -1,0 +1,11 @@
+[package]
+name = "tunneler-route-capi"
+version = "1.0.0"
+edition = "2021"
+
+[lib]
+name = "tunneler_route_capi"
+crate-type = ["cdylib"]
+
+[dependencies]
+tunneler-route = { path = "../rust" }

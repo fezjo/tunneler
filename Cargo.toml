@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/tunneler-agent",
+    "crates/tunneler-core",
+    "crates/tunneler-goodboy",
+    "crates/tunneler-wasm",
+    "crates/tunneler-proto",
+    "crates/tunneler-net",
+    "crates/tunneler-room",
+]
+
+[workspace.package]
+version = "1.0.1"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+
+# The authoritative server hashes the whole world once a second and compresses
+# a snapshot every five; unoptimized that stalls its tick loop for hundreds of
+# milliseconds. Optimize the simulation even in dev.
+[profile.dev.package.tunneler-core]
+opt-level = 3
+
+[profile.dev.package.tunneler-route]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3

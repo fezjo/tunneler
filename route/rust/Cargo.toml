@@ -1,0 +1,16 @@
+[package]
+name = "tunneler-route"
+version = "1.0.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+
+[features]
+bench = []
+
+[lib]
+name = "tunneler_route"
+path = "src/lib.rs"
+
+[[bin]]
+name = "route-bench"
+path = "src/main.rs"

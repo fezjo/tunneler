@@ -1,0 +1,103 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Create a draft GitHub Release
+        type: boolean
+        default: false
+
+env:
+  TUNNELER_UPDATE_URL: ${{ vars.TUNNELER_UPDATE_URL }}
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets
+      - run: cargo clippy -p tunneler-net -p tunneler-agent -p tunneler-wasm --no-default-features --all-targets
+      - run: cargo test --workspace
+      - run: cargo test -p tunneler-net -p tunneler-agent --no-default-features
+      - run: mise run web:wasm
+      - run: cd web && npm ci && npm test
+
+  web:
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [play, proboj]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: ./release/package.sh web ${{ matrix.product }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-${{ matrix.product }}
+          path: release/build/web-${{ matrix.product }}
+
+  binaries:
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - runner: ubuntu-latest
+            name: linux-x86_64
+          - runner: windows-latest
+            name: windows-x86_64
+          - runner: macos-15-intel
+            name: macos-x86_64
+          - runner: macos-15
+            name: macos-aarch64
+        product: [play, proboj]
+    runs-on: ${{ matrix.os.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-${{ matrix.product }}
+          path: web-dist
+      - shell: bash
+        run: bash release/package.sh ${{ matrix.product }}-binary --web-dist "$PWD/web-dist"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-${{ matrix.os.name }}-${{ matrix.product }}
+          path: release/dist/*.tar.gz
+
+  publish:
+    needs: [check, binaries]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bin-*
+          path: bins
+          merge-multiple: true
+      - run: |
+          mkdir -p release/dist
+          cp bins/*.tar.gz release/dist/
+          ./release/package.sh checksums
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release/dist
+      - if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          gh release create "v$version" release/dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Tunneler $version" \
+            --notes "Tunneler $version" \
+            --draft

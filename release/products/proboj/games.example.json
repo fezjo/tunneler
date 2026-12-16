@@ -1,0 +1,7 @@
+[
+  {
+    "gamefolder": "match",
+    "players": ["alpha", "bravo"],
+    "args": "seed=1\nturns=5000\npreset=proboj"
+  }
+]

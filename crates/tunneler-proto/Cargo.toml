@@ -1,0 +1,12 @@
+[package]
+name = "tunneler-proto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+prost = "0.13"
+tunneler-core = { path = "../tunneler-core" }
+
+[build-dependencies]
+prost-build = "0.13"

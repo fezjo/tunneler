@@ -1,0 +1,23 @@
+map open.map
+start 8 8
+goal 84 50
+price 0
+turns 76
+energy 45
+window 27 27 96 57 38
+window 46 31 96 38 26
+window 65 31 96 19 6
+price 1000
+turns 90
+energy 30
+window 27 27 96 71 23
+window 46 31 96 48 15
+window 65 31 96 19 6
+dirt 48 31
+dirt 48 29
+dirt 48 33
+dirt 48 30
+dirt 48 32
+dirt_update 5 consistent 76 26
+stone_on_route 46 31 invalid 93 32
+stone_off_route 84 6 valid 90 30

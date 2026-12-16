@@ -1,0 +1,155 @@
+.rules-body {
+  width: min(92vw, 900px);
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+  padding: 0 14px 14px;
+  color: #d8d8d8;
+  font-family: 'VT323', monospace;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-align: left;
+}
+
+.rules-body h1,
+.rules-body h2,
+.rules-body h3 {
+  color: var(--yellow);
+  letter-spacing: 2px;
+}
+
+.rules-body h1 {
+  margin: 4px 0 12px;
+  font-size: var(--title);
+  text-align: center;
+}
+
+.rules-body h2 {
+  margin: 24px 0 8px;
+  font-size: 28px;
+  border-bottom: 1px solid #333;
+  padding-bottom: 2px;
+}
+
+.rules-body h3 {
+  margin: 18px 0 6px;
+  color: var(--cyan);
+  font-size: 22px;
+}
+
+.rules-body p {
+  margin: 8px 0;
+}
+
+.rules-body p > em:only-child {
+  display: block;
+  color: var(--grey);
+  font-style: normal;
+  text-align: center;
+}
+
+.rules-body ul {
+  margin: 8px 0;
+  padding-left: 1.25em;
+}
+
+.rules-body li {
+  margin: 4px 0;
+}
+
+.rules-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  image-rendering: pixelated;
+  border: 1px solid #333;
+  background: #000;
+}
+
+.rules-image {
+  margin: 16px 0 4px;
+  text-align: center;
+}
+
+.rules-body pre {
+  margin: 10px 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  background: #111;
+  border: 1px solid #333;
+}
+
+.rules-body code {
+  color: var(--cyan);
+  font-family: 'VT323', monospace;
+  font-size: 22px;
+}
+
+.rules-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.rules-tools button,
+.rules-tools a {
+  padding: 4px 10px;
+  font: inherit;
+  font-size: var(--text-small);
+  letter-spacing: 2px;
+  text-decoration: none;
+}
+
+.rules-tools a {
+  color: var(--cyan);
+  background: var(--control-bg);
+  border: 1px solid var(--control-border);
+  cursor: pointer;
+}
+
+.rules-tools a:hover {
+  background-color: var(--control-hover);
+}
+
+#rules {
+  justify-content: flex-start;
+  gap: 10px;
+  padding-top: calc(12px + var(--safe-top));
+}
+
+body.rules-page {
+  display: block;
+  overflow: auto;
+  background: #000;
+}
+
+.rules-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #000;
+  border-bottom: 1px solid #333;
+}
+
+.rules-head a,
+.rules-head span {
+  color: var(--yellow);
+  font-size: var(--text-big);
+  letter-spacing: 3px;
+  text-decoration: none;
+}
+
+body.rules-page .rules-body {
+  max-height: none;
+  margin: 0 auto;
+  padding: 16px;
+}

@@ -1,0 +1,583 @@
+syntax = "proto3";
+
+package tunneler;
+
+// The match rules both `Config` and `Options` carry.
+message MatchRules {
+  // World and map generation.
+  uint64 seed = 1;
+  int32 world_w = 2;
+  int32 world_h = 3;
+  // 0 classic, 1 scatter, 2 maze, 3 divide, 4 voronoi.
+  uint32 map_family = 4;
+  // Obstacle density, 0..=100.
+  uint32 complexity = 5;
+  // Fairness mirror: 0 none, 1 mirror, 2 rotational.
+  uint32 symmetry = 6;
+  bool bases_adjacent = 7;
+  bool water = 8;
+  bool lava = 9;
+
+  // Match rules.
+  uint32 rounds_to_win = 10;
+  uint32 respawns_per_team = 11;
+  // What a shot does when it meets a teammate: 0 pass, 1 block, 2 on.
+  uint32 friendly_fire = 12;
+  bool proportional_digging = 13;
+  bool homebase_damage = 14;
+  bool mines = 15;
+  bool mine_hints = 16;
+  bool mine_secrecy = 17;
+
+  // Sight and marks.
+  // 0 off, 1 hides tanks and shots outside the cone, 2 hides terrain too.
+  uint32 darkness = 18;
+  // The darkness cone's full width, in degrees.
+  uint32 darkness_fov = 19;
+  // 0 off, 1 single colour, 2 team colour, 3 player colour.
+  uint32 stain_mode = 20;
+
+  // Network rendering.
+  bool predict_local = 21;
+  bool interpolate_remote = 22;
+}
+
+// Match setup. Mirrors tunneler_core::config::GameConfig. The seed plus these
+// rules and roster are everything a client needs to reproduce the match.
+message Config {
+  MatchRules rules = 1;
+  uint32 teams = 2;
+  // Team of each tank in slot order. Empty means one tank per team.
+  repeated uint32 team_of_tank = 3;
+  // Render palette index of each tank in slot order.
+  repeated uint32 colors = 4;
+  // Who drives each tank in slot order; slots past the end are human.
+  repeated Driver drivers = 5;
+}
+
+enum Driver {
+  DRIVER_HUMAN = 0;
+  DRIVER_GOODBOY = 1;
+  DRIVER_EXTERNAL = 2;
+}
+
+// A lobby's editable match setup. The host changes these; every client sees
+// them.
+message Options {
+  MatchRules rules = 1;
+}
+
+message Ready {
+  bool ready = 1;
+}
+
+message Input {
+  // Desired buttons for each of the sender's own tanks, in slot order.
+  repeated uint32 buttons = 1;
+  // The simulation tick the buttons apply to. 0 applies them at once.
+  uint64 tick = 2;
+}
+
+// A client's measured game latency, about once a second. `u32::MAX` means this
+// client has no sensible number to report.
+message LatencyReport {
+  uint32 ms = 1;
+  // The client's current interpolation delay, in ticks.
+  uint32 interp = 2;
+  // Round-trip jitter, in milliseconds.
+  uint32 jitter = 3;
+}
+
+message Resync {}
+
+// Ask the server to pause or resume the match. Only the host is obeyed.
+message Pause {
+  bool paused = 1;
+  // `silent` pauses without showing the pause overlay.
+  bool silent = 2;
+}
+
+// A room-host cheat applied to the authoritative match.
+enum CheatOp {
+  CHEAT_OP_UNSPECIFIED = 0;
+
+  // Match flow.
+  // Restarts the match; `seed` 0 keeps the current seed.
+  MATCH_RESTART = 10;
+  MATCH_NEXT_ROUND = 11;
+  MATCH_SKIP_ROUND_HOLD = 12;
+  // Replaces the room's rules and per-seat teams and colours, then restarts.
+  // `state` is the encoded Config.
+  MATCH_IMPORT_CONFIG = 13;
+
+  // Tanks.
+  TANK_REFILL_ALL = 100;
+  TANK_REFILL = 101;
+  TANK_KILL = 102;
+  TANK_RESPAWN = 103;
+  // `value` is the new energy.
+  TANK_SET_ENERGY = 104;
+  // `value` is the new shield.
+  TANK_SET_SHIELD = 105;
+  // `value` nonzero makes the tank invulnerable.
+  TANK_SET_GOD = 106;
+  // `value` is the no-collision mode: 0 off, 1 dig dirt, 2 clear nothing.
+  TANK_NO_CLIP = 107;
+  // `value` nonzero puts the tank in the punished camp state.
+  TANK_HOMEBASE_CAMP = 108;
+  // `value` is the new facing, 0-7.
+  TANK_SET_DIR = 109;
+  TANK_FORCE_SHOT = 110;
+  // `value` nonzero gives a mine, zero takes it away.
+  TANK_GIVE_MINE = 111;
+  // `x` and `y` are the new position.
+  TANK_TELEPORT = 112;
+  // `value` nonzero makes fire plant a mine instead of shooting.
+  TANK_UNLIMITED_MINES = 113;
+  // `value` nonzero reveals every mine in this tank's pane.
+  TANK_REVEAL_MINES = 114;
+  // `value` is the tank's movement speed multiplier, 1-8.
+  TANK_SET_SPEED = 115;
+
+  // Teams.
+  // `team` wins the current round.
+  TEAM_WIN_ROUND = 200;
+  // `team` wins the match.
+  TEAM_WIN_MATCH = 201;
+  // `value` is the team's remaining respawns.
+  TEAM_SET_RESPAWNS = 202;
+
+  // Map generation and terrain.
+  MAP_REMAP = 300;
+  // `value` is the family: 0 classic, 1 scatter, 2 maze, 3 divide, 4 voronoi.
+  MAP_FAMILY = 301;
+  // `value` is the symmetry: 0 none, 1 mirror, 2 rotational.
+  MAP_SYMMETRY = 302;
+  // `value` is the obstacle density, 0-100.
+  MAP_COMPLEXITY = 303;
+  // `value` nonzero enables water.
+  MAP_WATER = 304;
+  // `value` nonzero enables lava.
+  MAP_LAVA = 305;
+  // `seed` is the new map seed; 0 keeps the current seed.
+  MAP_SEED = 306;
+  MAP_CLEAR_DIRT = 307;
+  MAP_CLEAR_STAINS = 308;
+  MAP_CLEAR_ENTITIES = 309;
+  // `x` and `y` are the explosion's position.
+  MAP_EXPLODE = 310;
+  // `terrain` is the terrain code, `x`/`y` the top-left, `width`/`height` the size.
+  MAP_PAINT_RECT = 311;
+  // `terrain` is the terrain code, `x`/`y` and `end_x`/`end_y` the endpoints,
+  // `width` the line width.
+  MAP_PAINT_LINE = 312;
+  // `terrain` is the terrain code, `slot` the tank, `value` the length and
+  // `width` the line width.
+  MAP_PAINT_TURRET = 313;
+
+  // Match rules.
+  // `value` is the mode: 0 pass, 1 block, 2 on.
+  RULE_FRIENDLY_FIRE = 400;
+  // `value` nonzero enables mines.
+  RULE_MINES = 401;
+  // `value` nonzero enables the team mine hints.
+  RULE_MINE_HINTS = 402;
+  // `value` nonzero enables home-base damage.
+  RULE_HOMEBASE_DAMAGE = 403;
+  // `value` nonzero enables proportional digging.
+  RULE_PROPORTIONAL_DIGGING = 404;
+  // `value` is the stain mode: 0 off, 1 single, 2 team, 3 player.
+  RULE_STAIN_MODE = 405;
+  // `value` is the darkness mode: 0 off, 1 players only, 2 everything.
+  RULE_DARKNESS = 406;
+  // `value` is the visible cone width, in degrees.
+  RULE_DARKNESS_FOV = 407;
+  // `value` nonzero enables unlimited shots.
+  RULE_UNLIMITED_SHOTS = 408;
+
+  // Simulation.
+  // `value` nonzero stops the bots from steering or firing.
+  SIM_FREEZE_BOTS = 500;
+  // `value` is how many ticks to advance the match while it stands paused.
+  SIM_STEP_TICKS = 501;
+  // `value` is the simulation speed multiplier in millionths, 5000-64000000.
+  SIM_SET_SPEED = 502;
+  // `state` is the encoded state to adopt.
+  SIM_RESTORE_SNAPSHOT = 503;
+  // `value` nonzero shows every native bot's plan to the clients.
+  SIM_BOT_DEBUG = 504;
+
+  // Room.
+  // `slot` is the player id to remove from the running match, with its tanks.
+  ROOM_KICK = 600;
+  // `value` nonzero enables local tank prediction for every client.
+  ROOM_PREDICT_LOCAL = 601;
+  // `value` nonzero enables remote tank interpolation for every client.
+  ROOM_INTERPOLATE_REMOTE = 602;
+}
+
+message Cheat {
+  CheatOp op = 1;
+  // Tank slot, or player id for a kick.
+  uint32 slot = 2;
+  // Team index for the team and respawn cheats.
+  uint32 team = 3;
+  // Terrain code for the paint cheats.
+  uint32 terrain = 4;
+  // Mode, count, energy, shield, facing, speed or tick count, depending on op.
+  int32 value = 5;
+  int32 x = 6;
+  int32 y = 7;
+  // Line end point for a painted line.
+  int32 end_x = 8;
+  int32 end_y = 9;
+  // Rectangle size or painted width.
+  int32 width = 10;
+  int32 height = 11;
+  uint64 seed = 12;
+  // The state a snapshot restore adopts.
+  bytes state = 13;
+  // The simulation tick a map edit applies to.
+  uint64 tick = 14;
+}
+
+// A player setting the team and colour of each of its own tanks. A host may set
+// `player` to configure someone else's tanks; 0 means the sender.
+message Configure {
+  repeated uint32 teams = 1;
+  repeated uint32 colors = 2;
+  uint32 player = 3;
+}
+
+// The host setting how many teams the lobby is split into.
+message SetTeams {
+  uint32 teams = 1;
+}
+
+// The host setting how many AI tanks the room fields. The server assigns them
+// teams and slots.
+message SetBots {
+  uint32 bots = 1;
+}
+
+// The host setting one AI tank's team and colour.
+message ConfigureBot {
+  uint32 index = 1;
+  uint32 team = 2;
+  uint32 color = 3;
+}
+
+// The host replacing the room's computer seats. Names come from the server's
+// entrant catalog; the server never runs a command supplied by the client.
+message SetEntrants {
+  repeated string names = 1;
+}
+
+// The host asking the server to spread the tanks over the teams at random.
+message RandomizeTeams {}
+
+// The host changing the lobby's match setup.
+message SetOptions {
+  Options options = 1;
+}
+
+// A client changing how many local tanks it drives.
+message SetLocals {
+  uint32 locals = 1;
+}
+
+message SetName {
+  string name = 1;
+  // Host only: the player whose tank is renamed; 0 is the sender.
+  uint32 player = 2;
+  // Which of that player's local tanks is renamed, in slot order.
+  uint32 slot = 3;
+}
+
+// The host appointing another player as host.
+message SetHost {
+  uint32 id = 1;
+}
+
+// The host starting the match even though not everyone is ready.
+message StartMatch {}
+
+// A client leaving the running match for the lobby, or rejoining it. The match
+// keeps running for everyone else and the player keeps its tanks.
+message SetMatch {
+  bool in_match = 1;
+}
+
+// The host ending the running match. Everyone returns to the lobby with their
+// tanks, teams and colours; the next start begins a fresh match.
+message StopMatch {}
+
+// Cut a second off the between-round hold.
+message SkipHold {}
+
+// The host moved the lobby to another room. The old room tells every client,
+// and each one joins `room` the way a room link opens it.
+message RoomMoved {
+  string room = 1;
+  // The new room is a direct peer room rather than a server room.
+  bool peer = 2;
+}
+
+message ClientMessage {
+  oneof kind {
+    // Session and seat.
+    Ready ready = 2;
+    Resync resync = 3;
+    Pause pause = 4;
+    SetLocals set_locals = 5;
+    SetName set_name = 6;
+    SetHost set_host = 7;
+    Ping ping = 8;
+    LatencyReport latency_report = 9;
+
+    // Lobby.
+    Configure configure = 10;
+    SetTeams set_teams = 11;
+    RandomizeTeams randomize_teams = 12;
+    SetOptions set_options = 13;
+    SetBots set_bots = 14;
+    ConfigureBot configure_bot = 15;
+    SetEntrants set_entrants = 16;
+    StartMatch start_match = 17;
+    SetMatch set_match = 18;
+    StopMatch stop_match = 19;
+    SkipHold skip_hold = 20;
+    RoomMoved room_moved = 23;
+
+    // Match.
+    Input input = 21;
+    Cheat cheat = 22;
+  }
+}
+
+message Player {
+  uint32 id = 1;
+  // Name of each local tank, in slot order.
+  repeated string names = 2;
+  bool ready = 4;
+  bool connected = 5;
+  // Local tanks this client drives.
+  uint32 locals = 6;
+  // Team and colour of each local tank, in local slot order.
+  repeated uint32 teams = 7;
+  repeated uint32 colors = 8;
+  // Stepped out of the running match to the lobby; its tanks stand still.
+  bool detached = 9;
+}
+
+message Welcome {
+  uint32 id = 1;
+  string room = 2;
+  string token = 3;
+  // Fingerprint of the shared simulation sources, so a client can warn when
+  // its wasm was built from different code than the server.
+  string build = 4;
+  // Whether this server seats in-process AI tanks.
+  bool ai = 5;
+}
+
+message Lobby {
+  repeated Player players = 1;
+  // How many teams the lobby is split into.
+  uint32 teams = 2;
+  // Player id of the current host.
+  uint32 host = 3;
+  // The lobby's match setup.
+  Options options = 4;
+  // The AI tanks' seats, in slot order. The AI tanks follow every human tank.
+  repeated Bot bots = 5;
+}
+
+// One computer tank's seat: the team it plays for, the colour its owner picked
+// (the same AUTO sentinel as a player tank), its name, and the in-process bot
+// that drives it. A human driver means the server runs it as an external
+// process.
+message Bot {
+  uint32 team = 1;
+  uint32 color = 2;
+  string name = 3;
+  Driver driver = 4;
+  // Catalog entry an external seat came from; empty for an in-process bot.
+  string source = 5;
+}
+
+message Start {
+  Config config = 1;
+}
+
+// The server's definitive input for one tick: `buttons` is indexed by slot.
+message Inputs {
+  uint64 tick = 1;
+  repeated uint32 buttons = 2;
+  // Ticks each slot's hit checks rewind, so clients replay the same hits.
+  repeated uint32 lag = 3;
+}
+
+message Hash {
+  uint64 tick = 1;
+  // Low 32 bits of the state hash. 32 bits is plenty to catch a desync.
+  uint32 value = 2;
+}
+
+// Compressed full-state snapshot, used to seed or heal a client.
+message Snapshot {
+  Config config = 1;
+  uint64 tick = 2;
+  bytes state = 3;
+  bool compressed = 4;
+  // The running match's simulation speed multiplier, in millionths.
+  uint32 speed = 6;
+  // Whether the host has stopped the bots.
+  bool bots_frozen = 7;
+  // A host snapshot restore: clients replace their state and drop queued input.
+  bool restore = 8;
+  // The room's timer snapshot. A client that has already replayed its tick
+  // ignores it; only one whose sim has not reached the tick adopts it.
+  bool periodic = 9;
+}
+
+message Ping {
+  double at = 1;
+}
+
+message Pong {
+  double at = 1;
+}
+
+// Every player's measured latency, indexed by tank slot. `u32::MAX` means no
+// report for that slot; bot and other unknown slots stay unknown.
+message Latency {
+  repeated uint32 ms = 1;
+  // Interpolation delay each slot reported, in ticks.
+  repeated uint32 interp = 2;
+  // Round-trip jitter each slot reported, in milliseconds.
+  repeated uint32 jitter = 3;
+  // Ticks each slot's hit checks rewind.
+  repeated uint32 lag = 4;
+}
+
+message Finished {
+  repeated uint32 round_wins = 1;
+  uint32 winner = 2;
+}
+
+message Error {
+  string message = 1;
+}
+
+// The authoritative pause state. A silent pause keeps the overlay hidden.
+message Paused {
+  bool paused = 1;
+  // `silent` keeps the pause overlay hidden.
+  bool silent = 2;
+}
+
+// The match was stopped by the host; every client returns to the lobby.
+message MatchStopped {}
+
+// The host removed this player from the room. The client leaves the match
+// instead of reconnecting to the seat it no longer owns.
+message Kicked {}
+
+// The between-round page is up: the server holds the next round for this many
+// more ticks, so every client counts down together. A fire press from any
+// player cuts a second off it.
+message RoundHold {
+  uint32 ticks_left = 1;
+}
+
+// The running match's simulation speed changed, in millionths.
+message Speed {
+  uint32 speed = 1;
+}
+
+// The host started or stopped the bots.
+message BotsFrozen {
+  bool frozen = 1;
+}
+
+// One pixel a bot asked the debug overlay to draw.
+message BotPoint {
+  sint32 x = 1;
+  sint32 y = 2;
+  // 0xRRGGBBAA.
+  uint32 rgba = 3;
+}
+
+// One bot's overlay for the host's debug view.
+message BotPlan {
+  uint32 slot = 1;
+  // Interleaved x and y cells of the long route, decimated for the wire.
+  repeated sint32 long_route = 2;
+  // Interleaved x and y cells of the exact local window, decimated.
+  repeated sint32 short_route = 3;
+  optional sint32 target_x = 4;
+  optional sint32 target_y = 5;
+  repeated BotPoint points = 6;
+  repeated string text = 7;
+}
+
+message BotDebug {
+  bool enabled = 1;
+  repeated BotPlan bots = 2;
+  // The simulation tick these overlays describe.
+  uint64 tick = 3;
+}
+
+// A recording's bot plans: one entry per turn in which a plan changed, holding
+// only the bots whose plan changed. An empty plan clears that bot's overlay.
+message BotPlanLog {
+  repeated BotDebug turns = 1;
+}
+
+// A teammate message a bot sent in a recorded match.
+message BotSay {
+  // The first tick of the turn the message was sent in.
+  uint64 tick = 1;
+  uint32 from = 2;
+  // The receiving tank; absent when it went to every teammate.
+  optional uint32 to = 3;
+  string text = 4;
+}
+
+message BotSayLog {
+  repeated BotSay says = 1;
+}
+
+message ServerMessage {
+  oneof kind {
+    // Session and seat.
+    Welcome welcome = 1;
+    Error error = 2;
+    Kicked kicked = 3;
+    Pong pong = 4;
+    Latency latency = 5;
+
+    // Lobby.
+    Lobby lobby = 6;
+    // A running match's view-only options changed. Simulation options arrive
+    // through a Snapshot, which carries the whole Config.
+    Options options = 7;
+    MatchStopped match_stopped = 8;
+    RoomMoved room_moved = 9;
+
+    // Match.
+    Start start = 10;
+    Inputs inputs = 11;
+    Hash hash = 12;
+    Snapshot snapshot = 13;
+    Finished finished = 14;
+    Paused paused = 15;
+    RoundHold round_hold = 16;
+    Speed speed = 17;
+    BotsFrozen bots_frozen = 18;
+    BotDebug bot_debug = 19;
+    // A deterministic map edit, applied in place without replacing the tanks.
+    Cheat map_edit = 20;
+  }
+}

@@ -1,0 +1,217 @@
+# Top-level commands for the repository.
+# `mise tasks` lists them; `mise run <task>` runs one.
+# `mise install` installs the pinned tools.
+
+[env]
+# Keep `uv run` on the Python that mise installs, not uv's default.
+UV_PYTHON = "3.14"
+
+[tools]
+rust = { version = "1.95.0", components = "rustfmt,clippy" }
+node = "26.12.0"
+python = "3.14.8"
+"cargo:wasm-pack" = "0.15.0"
+protoc = "36.1"
+pandoc = "3.12.1"
+ruff = "0.17.2"
+ty = "0.0.86"
+uv = "0.13.5"
+zig = "0.17.1"
+"cargo:cargo-zigbuild" = "0.24.1"
+
+[tasks.default]
+description = "List the available tasks"
+run = "mise tasks --sort name"
+
+[tasks.install]
+description = "Install the web and e2e npm dependencies"
+depends = ["web:install", "e2e:install"]
+
+[tasks."web:install"]
+description = "Install the web client dependencies"
+dir = "web"
+sources = ["package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+run = "npm ci"
+
+[tasks."e2e:install"]
+description = "Install the e2e dependencies"
+dir = "e2e"
+sources = ["package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+run = "npm ci"
+
+[tasks."e2e:browser"]
+description = "Install the Chromium that the e2e tests use"
+depends = ["e2e:install"]
+dir = "e2e"
+run = "npx playwright-core install chromium"
+
+[tasks."e2e:setup"]
+description = "Install the web and e2e dependencies and Chromium"
+depends = ["web:install", "e2e:browser"]
+
+[tasks.test]
+description = "Run the Rust workspace tests"
+depends = ["route:python"]
+run = ["cargo test", "cargo test -p tunneler-net -p tunneler-agent --no-default-features"]
+
+[tasks."test:python"]
+description = "Run the Python bot tests"
+depends = ["proboj:build"]
+run = "uv run python3 -m unittest discover -s proboj/tests"
+
+[tasks."web:proto"]
+description = "Generate the protobuf TypeScript"
+depends = ["web:install"]
+dir = "web"
+run = "npm run proto"
+
+[tasks."web:typecheck"]
+description = "Type-check the web client"
+depends = ["web:install", "web:wasm", "web:proto"]
+dir = "web"
+run = "npx tsc --noEmit"
+
+[tasks."web:test"]
+description = "Run the web client unit tests"
+depends = ["web:install", "web:wasm"]
+dir = "web"
+run = "npm test"
+
+[tasks."web:netcode"]
+description = "Run the deterministic netcode scenarios"
+depends = ["web:install", "web:wasm", "web:proto"]
+dir = "web"
+run = "node --import ./scripts/wasm-init.mjs --test test/netcode/"
+
+[tasks.clippy]
+description = "Run clippy over the workspace"
+run = [
+  "cargo clippy --workspace --all-targets",
+  "cargo clippy -p tunneler-net -p tunneler-agent -p tunneler-wasm --no-default-features --all-targets",
+]
+
+[tasks.fmt]
+description = "Format the Rust workspace"
+run = "cargo fmt --all"
+
+[tasks."fmt:check"]
+description = "Check Rust formatting"
+run = "cargo fmt --all --check"
+
+[tasks."lint:python"]
+description = "Run ruff over the Python bots and the route bindings"
+run = "ruff check proboj route/python"
+
+[tasks."lint:ty"]
+description = "Type-check the Python bots"
+run = "ty check proboj"
+
+[tasks.lint]
+description = "Run the Rust and Python linters"
+depends = ["fmt:check", "clippy", "lint:python", "lint:ty"]
+
+[tasks.check]
+description = "Run linters, type checks and every test suite"
+depends = ["lint", "test", "test:python", "route:test", "web:typecheck", "web:test"]
+
+[tasks.build]
+description = "Build the Rust workspace"
+run = "cargo build"
+
+[tasks."build:release"]
+description = "Build the Rust workspace in release mode"
+run = "cargo build --release"
+
+[tasks."build:server"]
+description = "Build the release server"
+run = "cargo build --release -p tunneler-net"
+
+[tasks."build:agent"]
+description = "Build the release bot binaries"
+run = "cargo build --release -p tunneler-agent"
+
+[tasks."web:wasm"]
+description = "Build the wasm package used by the web client"
+run = "wasm-pack build crates/tunneler-wasm --target web --out-dir ../../web/src/wasm/pkg --out-name tunneler_wasm"
+
+[tasks."web:build"]
+description = "Build the web client"
+depends = ["web:install", "web:wasm"]
+dir = "web"
+run = "npm run build"
+
+[tasks.dev]
+description = "Start tunneler-net and the Vite dev server"
+depends = ["web:install"]
+dir = "web"
+run = "npm run dev"
+
+[tasks."web:preview"]
+description = "Serve an existing web/dist build"
+depends = ["web:install"]
+dir = "web"
+run = "npm run preview"
+
+[tasks.profile]
+description = "Run the client and server pipeline profiler"
+depends = ["web:build", "e2e:setup"]
+dir = "e2e"
+run = "node pipeline.mjs"
+
+[tasks.e2e]
+description = "Run the e2e browser tests (args go to run-all.mjs)"
+depends = ["web:build", "e2e:setup"]
+dir = "e2e"
+run = "node run-all.mjs"
+
+[tasks."e2e:badnet"]
+description = "Run an e2e scenario in a shaped namespace (args go to badnet.sh)"
+depends = ["web:build", "e2e:setup"]
+dir = "e2e"
+run = "./badnet.sh"
+
+[tasks."route:build"]
+description = "Build the standalone route planner"
+dir = "route"
+run = "cargo build --release"
+
+[tasks."route:python"]
+description = "Build the route planner and copy the pyo3 extension"
+dir = "route"
+run = ["cargo build --release", "cp target/release/libtunneler_route.so python/tunneler_route.so"]
+
+[tasks."route:test"]
+description = "Run the route planner tests"
+dir = "route"
+run = "cargo test --release --offline"
+
+[tasks."proboj:build"]
+description = "Build the route extension and the bot binaries"
+depends = ["route:python", "build:agent"]
+
+[tasks."proboj:scrim"]
+description = "Run a series of bot scrims (args go to tunneler-scrim)"
+depends = ["proboj:build"]
+run = "./target/release/tunneler-scrim"
+
+[tasks.server]
+description = "Run the release game server"
+run = "cargo run --release -p tunneler-net"
+
+[tasks."release:binary"]
+description = "Package both binary releases for this host"
+run = ["./release/package.sh play-binary", "./release/package.sh proboj-binary", "./release/package.sh checksums"]
+
+[tasks."release:play"]
+description = "Package the play binary release for this host"
+run = ["./release/package.sh play-binary", "./release/package.sh checksums"]
+
+[tasks."release:proboj"]
+description = "Package the Proboj binary release for this host"
+run = ["./release/package.sh proboj-binary", "./release/package.sh checksums"]
+
+[tasks."release:cross"]
+description = "Cross-build the binaries with cargo-zigbuild (arg: target triple)"
+run = "./release/cross.sh"

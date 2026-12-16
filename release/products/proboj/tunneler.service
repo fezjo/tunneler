@@ -1,0 +1,14 @@
+[Unit]
+Description=Tunneler Proboj server
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/tunneler
+Environment=TUNNELER_ADDR=0.0.0.0:1989
+Environment=TUNNELER_WEB=web/dist
+Environment=TUNNELER_RECORDINGS=recordings
+ExecStart=/opt/tunneler/tunneler-net
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

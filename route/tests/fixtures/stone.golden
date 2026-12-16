@@ -1,0 +1,23 @@
+map stone.map
+start 8 8
+goal 84 50
+price 0
+turns 85
+energy 48
+window 29 23 96 62 40
+window 51 22 96 40 14
+window 72 29 96 21 7
+price 1000
+turns 99
+energy 33
+window 29 23 96 76 25
+window 51 22 96 40 14
+window 72 29 96 21 7
+dirt 44 22
+dirt 44 20
+dirt 44 24
+dirt 44 21
+dirt 44 23
+dirt_update 5 consistent 85 29
+stone_on_route 51 22 invalid 102 35
+stone_off_route 36 57 valid 99 33

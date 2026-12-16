@@ -1,0 +1,34 @@
+/* UI fonts. Silkscreen is the default (see boot.js); the rules page uses VT323. */
+
+@font-face {
+  font-family: 'VT323';
+  src: url('./vt323.woff2') format('woff2');
+  font-display: block;
+}
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('./silkscreen.woff2') format('woff2');
+  font-display: block;
+}
+
+.font-vt323 {
+  font-family: 'VT323', monospace;
+}
+.font-silkscreen {
+  font-family: 'Silkscreen', monospace;
+}
+
+/* The pixel font draws one square cell per glyph, one em wide, so at the UI's
+   13 px it takes half again the room of a normal monospace and wraps. Every size
+   here is a whole number of 8 px cells, which keeps the glyphs on whole pixels;
+   the title spans 5-8 cells, so both ends of its clamp stay whole too. */
+.font-silkscreen {
+  --text-tiny: 16px;
+  --text-fine: 16px;
+  --text-small: 16px;
+  --text: 16px;
+  --text-body: 16px;
+  --text-big: 32px;
+  --title: clamp(40px, 8vw, 64px);
+  --title-rotated: clamp(40px, 8vh, 64px);
+}

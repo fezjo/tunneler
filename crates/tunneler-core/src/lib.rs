@@ -1,0 +1,20 @@
+pub mod bot;
+pub mod clock;
+pub mod config;
+pub mod input;
+pub mod map;
+pub mod mapgen;
+pub mod mine;
+pub mod overlay;
+pub mod projectile;
+pub mod rng;
+pub mod shape;
+pub mod sim;
+pub mod sound;
+pub mod state;
+pub mod tank;
+pub mod tuning;
+pub mod world;
+
+pub use config::{GameConfig, Rules};
+pub use sim::Match;

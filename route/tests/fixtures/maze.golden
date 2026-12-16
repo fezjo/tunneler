@@ -1,0 +1,30 @@
+map maze.map
+start 10 12
+goal 84 52
+price 0
+turns 107
+energy 77
+window 37 12 96 80 33
+window 64 12 96 53 18
+window 84 26 96 26 9
+price 1000
+turns 137
+energy 45
+window 37 12 96 84 29
+window 64 12 96 53 18
+window 84 26 96 26 9
+dirt 28 12
+dirt 28 10
+dirt 28 14
+dirt 29 12
+dirt 28 11
+dirt 28 13
+dirt 29 10
+dirt 29 14
+dirt 30 12
+dirt 29 11
+dirt 29 13
+dirt 30 10
+dirt_update 12 consistent 131 43
+stone_on_route 60 15 invalid 137 45
+stone_off_route 50 30 valid 137 45

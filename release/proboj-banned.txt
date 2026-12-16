@@ -1,0 +1,15 @@
+# Case-insensitive substrings that must not appear in the Proboj package.
+# One per line. Blank lines and lines starting with # are ignored.
+goodboy
+raycast_shot
+best_shot_dir
+incoming_bullet_evade
+advanced.py
+work in progress
+work-in-progress
+in process
+in-process
+not implemented
+coming soon
+TODO
+FIXME

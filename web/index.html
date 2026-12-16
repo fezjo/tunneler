@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Tunneler</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+    <link rel="stylesheet" href="./src/rules/rules.css" />
+    <link rel="stylesheet" href="./fonts/fonts.css" />
+  </head>
+  <body>
+    <div id="frame"></div>
+    <div id="status"></div>
+    <div id="touch" hidden></div>
+    <div id="screen-buttons" hidden>
+      <button id="screen-fullscreen" type="button" title="Fullscreen" aria-label="Fullscreen" aria-pressed="false">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></g></svg>
+      </button>
+      <button id="screen-orientation" type="button" title="Orientation: auto" aria-label="Orientation: auto" aria-pressed="false">
+        <svg class="icon-portrait" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="5" y="2" width="6" height="12" rx="1"/><path d="M7.5 12.5h1"/></g></svg>
+        <svg class="icon-landscape" viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="2" y="5" width="12" height="6" rx="1"/><path d="M4.5 8h.01M11.5 8h.01"/></g></svg>
+      </button>
+      <button id="pause-button" type="button" title="Menu" aria-label="Menu"></button>
+    </div>
+
+    <div id="menu" class="overlay">
+      <h1 id="logo">TUNNELER</h1>
+      <div class="main-menu">
+        <button id="menu-classic" type="button" title="Start the faithful two-tank match">
+          CLASSIC 1v1
+        </button>
+        <button id="menu-play" type="button" title="Set up a local or online match with advanced settings">
+          PLAY
+        </button>
+        <button id="menu-rules" type="button" title="Read the rules">RULES</button>
+        <button id="menu-options" type="button" title="Controls and display">SETTINGS</button>
+        <button id="menu-replays" type="button" title="Watch recorded games and rounds" hidden>REPLAYS</button>
+      </div>
+    </div>
+
+    <div id="options" class="overlay" hidden>
+      <h1>SETTINGS</h1>
+      <div class="options-body">
+        <section>
+          <h2>SCREEN</h2>
+          <div id="options-screen"></div>
+        </section>
+        <section>
+          <h2>SOUND</h2>
+          <div id="options-sound"></div>
+        </section>
+        <section>
+          <h2>CONTROLS</h2>
+          <div id="options-controls"></div>
+        </section>
+        <section id="options-proboj-section" hidden>
+          <h2>PROBOJ</h2>
+          <div id="options-proboj"></div>
+        </section>
+      </div>
+      <p class="seed">
+        <button id="options-close" type="button">BACK</button>
+        <button id="options-reset" type="button" title="Restore default controls and settings">RESET</button>
+      </p>
+    </div>
+
+    <div id="lobby" class="overlay" hidden>
+      <div id="lobby-head">
+        <h1 id="lobby-title">LOCAL GAME</h1>
+        <span id="lobby-badge-wrap" hidden>
+          <span id="lobby-badge">PROBOJ</span>
+        </span>
+      </div>
+      <p class="seed" id="lobby-modes">
+        <button id="lobby-mode-local" type="button" title="Set up a local splitscreen match">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="8" cy="3.2" r="1.9"/><path d="M8 5.1v3.6"/><path d="M2.6 13.4c0-2.3 2.4-3.7 5.4-3.7s5.4 1.4 5.4 3.7"/></g></svg>
+          LOCAL
+        </button>
+        <button id="lobby-mode-online" type="button" title="Host or join an online room">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><ellipse cx="8" cy="8" rx="2.7" ry="6"/><path d="M2.3 8h11.4"/></g></svg>
+          <span id="lobby-mode-online-label">ONLINE</span>
+        </button>
+      </p>
+      <div id="lobby-join" hidden>
+        <section class="pre-lobby">
+          <h2>HOST OR JOIN</h2>
+          <p class="pre-lobby-intro">
+            Join an open room, or host your own and share the link with your friends.
+          </p>
+          <div class="pre-lobby-rooms">
+            <span class="pre-lobby-rooms-head">OPEN ROOMS</span>
+            <span id="lobby-rooms" class="rooms">checking for rooms&hellip;</span>
+          </div>
+          <label class="pre-lobby-code">
+            <span>ROOM CODE</span>
+            <input id="lobby-room-input" type="text" maxlength="8" placeholder="CODE" autocomplete="off"
+              spellcheck="false" title="A room code to host or join" />
+          </label>
+          <p class="pre-lobby-note">
+            Join with the host's code. To host a random room, leave the code empty.
+          </p>
+          <div class="pre-lobby-actions">
+            <button id="lobby-host" class="primary" type="button"
+              title="Host a room, using the code if given">HOST A GAME</button>
+            <button id="lobby-join-room" type="button" title="Join the room code">JOIN</button>
+          </div>
+          <p class="pre-lobby-hint" id="lobby-host-kind" hidden></p>
+          <label class="opt pre-lobby-spectate" title="Join without driving a tank and watch the match">
+            <input id="lobby-spectate" type="checkbox" /> SPECTATE
+          </label>
+        </section>
+        <details class="advanced">
+          <summary>OTHER WAYS TO PLAY</summary>
+          <div class="pre-lobby-more">
+            <p class="seed" id="lobby-room-kind">
+              room type:
+              <button id="lobby-kind-server" type="button" title="Host on the game server">SERVER</button>
+              <button id="lobby-kind-direct" type="button"
+                title="Host the room in this browser, connected directly to peers">DIRECT</button>
+            </p>
+            <p class="seed">
+              find rooms on this network:
+              <button id="lobby-scan" type="button" title="Look for servers on this network">SCAN LAN</button>
+            </p>
+            <p class="seed">
+              servers:
+              <span id="lobby-servers" class="rooms">checking for servers&hellip;</span>
+            </p>
+            <p class="seed">
+              add server:
+              <input id="lobby-server-input" type="text" maxlength="80" placeholder="HOST:PORT"
+                autocomplete="off" spellcheck="false" title="A Tunneler server address" />
+              <button id="lobby-server-add" type="button" title="Use a server by address">ADD</button>
+            </p>
+          </div>
+        </details>
+      </div>
+      <div id="lobby-presence" hidden>
+        <p class="seed" id="lobby-hint">waiting for players&hellip;</p>
+        <p class="tag" id="lobby-room-line">
+          room <b id="lobby-room">----</b>
+          <button id="lobby-copy" type="button" title="Copy the join link">COPY LINK</button>
+          <button id="lobby-qr" type="button" title="Show a QR code for the join link">QR</button>
+          <button id="lobby-tunnel" type="button" hidden title="Open a public link so a player elsewhere can join">CREATE LINK</button>
+          <button id="lobby-leave" type="button" title="Leave the room">LEAVE</button>
+        </p>
+        <p class="seed" id="lobby-role"></p>
+      </div>
+      <div id="lobby-setup" class="setup-body">
+        <div id="lobby-board" class="board"></div>
+        <div class="setup-options">
+          <section class="setup-panel">
+            <h2>MATCH</h2>
+            <div id="lobby-rules" class="options"></div>
+          </section>
+          <section class="setup-panel">
+            <h2>MAP</h2>
+            <div id="lobby-map" class="options"></div>
+          </section>
+        </div>
+        <details class="advanced">
+          <summary>ADVANCED</summary>
+          <div id="lobby-advanced" class="options"></div>
+        </details>
+      </div>
+      <p class="seed" id="lobby-transport" hidden>
+        room: <b id="lobby-transport-now">server</b>
+        <button id="lobby-transport-server" type="button" title="The game's inputs are carried by the server you connect to">SERVER</button>
+        <button id="lobby-transport-peer" type="button" title="The host's browser orders the inputs and carries them over its peer edges">DIRECT</button>
+      </p>
+      <details id="lobby-peers" class="advanced" hidden>
+        <summary>CONNECTIONS</summary>
+        <p class="seed" id="lobby-peer-tabs"></p>
+        <p class="seed" id="lobby-peers-note" hidden></p>
+        <div id="lobby-peer-body" class="connection-body"></div>
+      </details>
+      <p class="seed">
+        <button id="lobby-start" type="button">START</button>
+        <button id="lobby-ready" type="button" hidden>READY</button>
+        <button id="lobby-rejoin" type="button" hidden>REJOIN MATCH</button>
+        <button id="lobby-stop" type="button" hidden>STOP MATCH</button>
+        <button id="lobby-options" type="button">SETTINGS</button>
+        <button id="lobby-back" type="button">MENU</button>
+      </p>
+    </div>
+
+    <div id="qr" class="overlay" hidden>
+      <h1>JOIN</h1>
+      <div id="qr-codes" class="qr-body"></div>
+      <p class="seed" id="qr-note" hidden></p>
+      <p class="seed">
+        <button id="qr-invert" type="button" title="If a phone cannot read the code, try the other colour scheme">WHITE ON BLACK</button>
+        <button id="qr-close" type="button">BACK</button>
+      </p>
+    </div>
+
+    <div id="over" class="overlay" hidden>
+      <h1 id="over-title">GAME OVER</h1>
+      <canvas id="over-map"></canvas>
+      <div id="over-stats" class="controls"></div>
+      <p class="keybar">Press Enter or tap for the final stats</p>
+    </div>
+
+    <div id="round-screen" class="overlay" hidden></div>
+
+    <div id="replays" class="overlay" hidden></div>
+
+    <div id="pause" class="overlay" hidden>
+      <h1 id="pause-title">PAUSED</h1>
+      <p class="seed">
+        <button id="pause-resume" type="button">RESUME</button>
+        <button id="pause-toggle" type="button" hidden>PAUSE MATCH</button>
+        <button id="pause-stop" type="button" hidden>STOP MATCH</button>
+        <button id="pause-quit" type="button">QUIT TO MENU</button>
+      </p>
+      <p class="seed">
+        <button id="pause-face" type="button"></button>
+        <button id="pause-rules" type="button">RULES</button>
+        <button id="pause-options" type="button">SETTINGS</button>
+        <button id="pause-cheats" type="button" title="Open the cheat palette">CHEATS</button>
+      </p>
+    </div>
+
+    <div id="rules" class="overlay" hidden>
+      <div class="rules-tools">
+        <button id="rules-en" type="button" aria-pressed="true">EN</button>
+        <button id="rules-sk" type="button" aria-pressed="false">SK</button>
+        <a id="rules-page" href="./rules.html" target="_blank" rel="noopener">OPEN PAGE</a>
+      </div>
+      <div id="rules-body" class="rules-body"></div>
+      <p class="seed">
+        <button id="rules-close" type="button">BACK</button>
+      </p>
+    </div>
+
+    <div id="palette" hidden>
+      <div class="palette-box">
+        <div class="palette-head">
+          <input
+            id="palette-input"
+            type="text"
+            placeholder="search cheats..."
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <ul id="palette-list"></ul>
+        <p id="palette-hint" class="palette-hint">1-9 run &middot; &uarr;&darr; select &middot; Enter run &middot; Esc close</p>
+      </div>
+    </div>
+
+    <script type="module" src="./boot.js"></script>
+  </body>
+</html>

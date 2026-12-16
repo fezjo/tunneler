@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+
+# Rust
+/target
+
+# Web
+web/node_modules/
+web/dist/
+web/src/wasm/pkg/
+web/src/proto/
+recordings/
+
+# Proboj
+proboj/.build/
+proboj/matches/
+proboj/*.log
+
+# Release builds
+release/build/
+release/dist/
+release/site/
