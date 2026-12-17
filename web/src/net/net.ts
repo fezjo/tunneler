@@ -98,10 +98,19 @@ const SESSION_KEY = 'tunneler.session';
 
 function storedSession(): Session | null {
   try {
-    return JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null');
+    const value = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null');
+    return value && typeof value.room === 'string' && typeof value.token === 'string'
+      ? value
+      : null;
   } catch {
     return null;
   }
+}
+
+export function sessionToken(room: string): string {
+  const session = storedSession();
+  const code = room.trim().toUpperCase();
+  return session && session.room === code ? session.token : '';
 }
 
 /** What the sim needs to be told, whichever transport carries it. */
@@ -384,11 +393,10 @@ export class Net extends Transport {
     this.closed = false;
     this.joinLocals = locals ?? this.joinLocals;
     const code = room.trim().toUpperCase();
-    const session = storedSession();
     const params = new URLSearchParams({ room: code, locals: String(this.joinLocals) });
     if (host) params.set('host', '1');
     if (host && proboj) params.set('proboj', '1');
-    const joinToken = session && session.room === code ? session.token : '';
+    const joinToken = sessionToken(code);
     if (joinToken) params.set('token', joinToken);
     this.token = joinToken;
     const ws = new WebSocket(`${base ? wsBaseUrl(base) : serverWs()}/ws?${params}`);

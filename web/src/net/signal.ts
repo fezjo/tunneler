@@ -9,6 +9,7 @@ export interface SignalFrame {
   from?: number;
   pid?: number;
   locals?: number;
+  token?: string;
   sdp?: RTCSessionDescriptionInit;
   candidate?: RTCIceCandidateInit;
 }

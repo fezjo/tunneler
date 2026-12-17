@@ -87,10 +87,12 @@ export class LatencyBoard {
   private peerLabels(): Map<number, LatencyLabel> | null {
     const net = this.s.net;
     if (net === null) return null;
+    const own = net.you;
     const measured = net.peerLatency();
     const labels = new Map<number, LatencyLabel>();
     for (const player of this.playerSlots()) {
-      const ms = measured.get(player.id);
+      const local = player.id === own;
+      const ms = local ? 0 : measured.get(player.id);
       if (ms === undefined) continue;
       for (const slot of player.slots) {
         labels.set(slot, {

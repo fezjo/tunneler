@@ -3,6 +3,7 @@ import { iceServers } from './server';
 import {
   applyServerMessage,
   peerTransportRows,
+  sessionToken,
   Transport,
   type NetEvents,
   type TransportReport,
@@ -29,6 +30,14 @@ interface Edge {
   channel: RTCDataChannel | null;
   /// Local tanks the joiner asked to drive; zero spectates.
   locals: number;
+  /// Seat token from an earlier connection to this room, if any.
+  token: string;
+}
+
+interface Retry {
+  attempts: number;
+  room: number;
+  timer: number | null;
 }
 
 type Role = 'host' | 'join';
@@ -54,7 +63,7 @@ export class P2p extends Transport {
   private role: Role = 'join';
   private ice: RTCIceServer[] = [];
   private edges = new Map<number, Edge>();
-  private retries = new Map<number, number>();
+  private retries = new Map<number, Retry>();
   private signal: SignalSocket | null = null;
   private ticker = new HostTicker(
     () => this.host!,
@@ -87,6 +96,7 @@ export class P2p extends Transport {
     this.room = room.trim().toUpperCase();
     this.role = role;
     this.joinLocals = locals ?? this.joinLocals;
+    this.token = role === 'join' ? sessionToken(this.room) : '';
     this.base = base;
     this.pending.length = 0;
     this.events.status('connecting');
@@ -164,18 +174,20 @@ export class P2p extends Transport {
       link,
       channel: link.channel,
       locals: 1,
+      token: '',
     });
     void link.offer();
     return link;
   }
 
-  private acceptEdge(peer: number, locals: number): Edge {
+  private acceptEdge(peer: number, locals: number, token: string): Edge {
     const edge: Edge = {
       id: peer,
       room: 0,
       link: this.newLink(peer, false),
       channel: null,
       locals,
+      token,
     };
     this.edges.set(peer, edge);
     return edge;
@@ -185,7 +197,10 @@ export class P2p extends Transport {
     return new PeerLink(id, this.ice, {
       label: 'game',
       offerer,
-      extra: () => ({ locals: this.joinLocals }),
+      extra: () => ({
+        locals: this.joinLocals,
+        token: this.role === 'join' ? this.token : '',
+      }),
       signal: (link, frame) => this.signal?.send(link.id, frame),
       open: (link) => this.edgeOpen(link),
       message: (link, data) => this.receive(link, new Uint8Array(data as ArrayBuffer)),
@@ -194,13 +209,15 @@ export class P2p extends Transport {
   }
 
   private async onHandshake(from: number, data: SignalFrame): Promise<void> {
+    const token = typeof data.token === 'string' ? data.token : '';
     const edge =
       this.edges.get(from) ??
       (data.sdp?.type === 'offer' && this.role === 'join' && this.edges.size === 0
-        ? this.acceptEdge(from, data.locals ?? 1)
+        ? this.acceptEdge(from, data.locals ?? 1, token)
         : null);
     if (!edge) return;
     if (data.locals !== undefined) edge.locals = data.locals;
+    if (token) edge.token = token;
     await edge.link.handshake(data);
   }
 
@@ -217,13 +234,29 @@ export class P2p extends Transport {
     this.retries.delete(edge.id);
     this.clearHostLost();
     if (this.role === 'host' && !edge.room) {
-      const batch = this.host!.join_as(null, edge.locals);
+      const batch = this.host!.join_as(edge.token || null, edge.locals);
       edge.room = directId(batch);
+      this.claimRoom(edge);
       this.route(batch);
     } else if (this.role === 'host') {
       this.route(this.host!.client(edge.room, ClientMessage.encode({ resync: {} }).finish()));
     }
     this.events.status('lobby');
+  }
+
+  /// A reattached player's new edge replaces its old edge and pending retries.
+  private claimRoom(edge: Edge): void {
+    if (!edge.room) return;
+    for (const [id, retry] of [...this.retries]) {
+      if (retry.room !== edge.room || id === edge.id) continue;
+      if (retry.timer !== null) clearTimeout(retry.timer);
+      this.retries.delete(id);
+    }
+    for (const other of [...this.edges.values()]) {
+      if (other === edge || other.room !== edge.room) continue;
+      this.edges.delete(other.id);
+      other.link.close();
+    }
   }
 
   private dropEdge(link: PeerLink): void {
@@ -240,18 +273,28 @@ export class P2p extends Transport {
   /// next retry is treated as another drop, so a peer that is gone reaches the
   /// retry limit and its seat is released instead of being retried forever.
   private reconnect(edge: Edge): void {
-    const attempts = this.retries.get(edge.id) ?? 0;
+    const previous = this.retries.get(edge.id);
+    const attempts = previous?.attempts ?? 0;
     if (attempts >= RETRY_LIMIT) {
       this.retries.delete(edge.id);
       if (edge.room) this.route(this.host!.leave(edge.room));
       return;
     }
-    this.retries.set(edge.id, attempts + 1);
-    window.setTimeout(() => {
+    if (previous?.timer != null) clearTimeout(previous.timer);
+    const next = attempts + 1;
+    const timer = window.setTimeout(() => {
       if (this.closed) return;
+      const retry = this.retries.get(edge.id);
+      if (!retry || retry.timer !== timer) return;
+      retry.timer = null;
       const link = this.openEdge(edge.id, edge.room);
-      if (link) window.setTimeout(() => this.lapse(edge.id, link), RETRY_MS);
-    }, RETRY_MS * (attempts + 1));
+      if (!link) {
+        this.retries.delete(edge.id);
+        return;
+      }
+      window.setTimeout(() => this.lapse(edge.id, link), RETRY_MS);
+    }, RETRY_MS * next);
+    this.retries.set(edge.id, { attempts: next, room: edge.room, timer });
   }
 
   /// A retry that never carried a channel counts as a drop of its own.
@@ -277,6 +320,9 @@ export class P2p extends Transport {
     const edges = [...this.edges.values()];
     this.closed = true;
     this.edges.clear();
+    for (const retry of this.retries.values()) {
+      if (retry.timer !== null) clearTimeout(retry.timer);
+    }
     this.retries.clear();
     this.probe?.close();
     this.probe = null;
