@@ -18,7 +18,9 @@ import { Net, type NetEvents, type NetState, type Transport } from './net/net';
 import { P2p } from './net/p2p';
 import {
   connectTarget,
+  hostRoomId,
   roomTarget,
+  setHostRoomId,
   setHostRoomKind,
   type RoomKind,
 } from './net/session';
@@ -247,7 +249,10 @@ export class Client {
     if (predict === 'follow' || predict === 'on' || predict === 'off') {
       this.settings.options.predictionOverride = predict;
     }
-    if (this.params.get('direct') === '1') setChosen({ kind: 'peer' });
+    if (this.params.get('direct') === '1') {
+      setChosen({ kind: 'peer' });
+      setHostRoomKind('peer');
+    }
     if (this.params.has('face'))
       this.settings.options.faceToFace = clamp(Number(this.params.get('face')) || 0, 0, 4);
     if (this.params.has('orientation'))
@@ -319,9 +324,12 @@ export class Client {
     this.applyUiMode();
 
     // A `?room` link opens its room, creating it on the server when no host is there yet.
-    const room = this.params.get('room');
+    const room = (this.params.get('room') ?? '').trim().toUpperCase();
+    const host =
+      room !== '' && this.params.get('direct') === '1' && hostRoomId() === room;
     const spectate = this.params.get('spectate') === '1';
-    if (room) this.startOnline(room, spectate ? 'join' : 'open', undefined, spectate);
+    const role = spectate ? 'join' : host ? 'host' : 'open';
+    if (room) this.startOnline(room, role, undefined, spectate);
     setInterval(() => {
       void announceLocalRooms();
       void this.lobby.refreshRooms();
@@ -512,8 +520,16 @@ export class Client {
     this.status.textContent = text;
   }
 
+  private clearRoomUrl(): void {
+    const url = new URL(location.href);
+    for (const key of ['room', 'direct', 'spectate']) url.searchParams.delete(key);
+    history.replaceState(null, '', url);
+    setHostRoomId(null);
+  }
+
   showMenu(): void {
     this.closeSession();
+    this.clearRoomUrl();
     this.state.clear();
     this.botPlans.set(false);
     this.showTick = false;
@@ -544,6 +560,7 @@ export class Client {
     } else if (state === 'rejected') {
       this.setStatus(detail ? `error: ${detail}` : 'connection error');
       this.closeSession();
+      this.clearRoomUrl();
       this.resetMatchView();
       this.lobby.lobbyChanged();
       this.menu.hidden = true;
@@ -553,6 +570,7 @@ export class Client {
       this.setStatus(detail ? `error: ${detail}` : 'connection error');
       if (!this.state.running && s.lobbyState === null) {
         this.closeSession();
+        this.clearRoomUrl();
         if (this.lobbyMode === 'online') notify(detail ?? 'connection error', 'negative');
       }
     } else if (state === 'closed') {
@@ -624,6 +642,7 @@ export class Client {
       notify('enter a room code to join', 'negative');
       return;
     }
+    setHostRoomId(null);
     this.closeSession();
     discardShape();
     const s = new OnlineSession(this, role !== 'join');
@@ -659,6 +678,10 @@ export class Client {
         s.serverAI = ai;
         s.currentRoom = room;
         s.move.syncRoomUrl(room);
+        if (s.peerRoom && s.isHost) {
+          s.move.advertisePeerRoom(room);
+          setHostRoomId(room);
+        }
         const mine = sim_build();
         if (!this.buildWarned && build !== mine) {
           this.buildWarned = true;
@@ -678,6 +701,10 @@ export class Client {
         s.reconnect.connect();
         s.lobbyState = state;
         s.isHost = s.net?.you === state.host;
+        if (s.peerRoom && !s.isHost) {
+          s.move.stopAdvert();
+          setHostRoomId(null);
+        }
         this.applyRenderOptions();
         this.lobby.lobbyChanged();
         s.move.restoreSeat(state);
@@ -762,20 +789,12 @@ export class Client {
         : role === 'join'
           ? 'join'
           : 'host';
+    s.isHost = targetRole === 'host';
     const proboj = this.settings.options.probojUi;
     const target = roomTarget(kind, s.currentRoom, targetRole, this.locals, proboj);
-    const url = new URL(location.href);
-    if (kind === 'peer') {
-      url.searchParams.set('room', s.currentRoom);
-      url.searchParams.set('direct', '1');
-    } else {
-      url.searchParams.delete('direct');
-    }
-    history.replaceState(null, '', url);
     s.peerRoom = kind === 'peer';
-    setHostRoomKind(kind);
+    if (role === 'host') setHostRoomKind(kind);
     s.net = connectTarget(target, events);
-    if (kind === 'peer' && role === 'host') s.move.advertisePeerRoom(s.currentRoom);
     this.lobby.renderLobby();
   }
 

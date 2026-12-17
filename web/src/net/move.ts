@@ -3,7 +3,7 @@ import { Driver, type Player, type RoomMoved } from '../proto/tunneler';
 import { notify } from '../ui/notify';
 import { seatSources } from '../ui/onlinemodel';
 import type { LobbyState } from './net';
-import { Candidate, roomTarget, setHostRoomKind, silentEvents, type RoomKind } from './session';
+import { Candidate, roomTarget, setHostRoomId, setHostRoomKind, silentEvents, type RoomKind } from './session';
 import { chosenChoice, serverBase, serverHttp, setChosen, signalHref } from './server';
 import { sameServer } from './share';
 
@@ -24,6 +24,9 @@ export class RoomMove {
   /// first ready arrivals cannot start the match without the rest.
   private readyAt = 0;
   private peerAdvert: number | null = null;
+  private advertCode = '';
+  private advertBase = '';
+  private advertAbort: AbortController | null = null;
 
   constructor(private s: OnlineSession) {}
 
@@ -98,8 +101,13 @@ export class RoomMove {
     this.moved = { ...me, ready: false };
     this.readyAt = me.ready ? state.players.filter((p) => p.connected).length : 0;
     setHostRoomKind(kind);
-    this.stopAdvert();
-    if (peer) this.advertisePeerRoom(net.room);
+    if (peer) {
+      this.advertisePeerRoom(net.room);
+      setHostRoomId(net.room);
+    } else {
+      this.stopAdvert();
+      setHostRoomId(null);
+    }
     this.syncRoomUrl(net.room);
     candidate.activate();
   }
@@ -147,11 +155,18 @@ export class RoomMove {
   /// Advertise a browser-owned room on the common server, refreshing within its
   /// TTL so others can find it.
   advertisePeerRoom(code: string): void {
+    this.stopAdvert();
+    this.advertCode = code;
+    this.advertBase = serverHttp();
     const post = (): void => {
-      void fetch(`${serverHttp()}/rooms/peer`, {
+      this.advertAbort?.abort();
+      const controller = new AbortController();
+      this.advertAbort = controller;
+      void fetch(`${this.advertBase}/rooms/peer`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ code }),
+        signal: controller.signal,
       }).catch(() => {});
     };
     post();
@@ -163,5 +178,17 @@ export class RoomMove {
       clearInterval(this.peerAdvert);
       this.peerAdvert = null;
     }
+    this.advertAbort?.abort();
+    this.advertAbort = null;
+    const code = this.advertCode;
+    const base = this.advertBase;
+    this.advertCode = '';
+    this.advertBase = '';
+    if (!code) return;
+    void fetch(`${base}/rooms/peer`, {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code }),
+    }).catch(() => {});
   }
 }

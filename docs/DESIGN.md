@@ -615,7 +615,8 @@ bullet below repeats 7.1.
 - **Advertised peer rooms.** A browser that owns a match registers its room on a
   server it can reach (`POST /rooms/peer`), so the room list shows it beside the
   server rooms and a player can discover and join it. A registered room expires
-  unless its owner keeps refreshing it.
+  unless its owner keeps refreshing it, and is removed with `DELETE /rooms/peer`
+  when the host leaves.
 - **Peer play.** Any number of players can play without a server carrying the
   game. The `DIRECT` method swaps a WebRTC handshake through the server's
   `/signal` relay, which addresses each frame to a peer id, so a host holds one

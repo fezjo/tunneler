@@ -30,7 +30,8 @@ A client finds a server/game by, in order of preference:
 - a **server address added by hand** in the online screen (the fallback when the
   page cannot scan, such as an HTTPS page reaching an HTTP LAN server),
 - the **room list** on any reachable server, including peer rooms registered
-  with `POST /rooms/peer` (which expire unless refreshed).
+  with `POST /rooms/peer` and removed with `DELETE /rooms/peer` when their host
+  leaves (they also expire unless refreshed).
 
 Two players reach each other only if: the host's address is reachable, they are
 on the same LAN, or they share a server (which may be far — it is only a
@@ -40,8 +41,12 @@ A room link opens the server that hosts the room: the page itself when it serves
 the room, else that server's own page — its LAN address for a server on this
 machine. A peer room's link opens the page when other devices can reach it, else
 the tunnel that serves both the client and the signalling. `COPY LINK` and the QR
-codes show that link. The address bar adds `?server=` only when the tab's page is
-not the room's server, so reopening the tab rejoins the same room.
+codes show that link. The address bar keeps the room (`?room=`) and its carrier
+(`?direct=1`) and adds `?server=` only when the tab's page is not the room's
+server, so reopening a server room rejoins it and reloading the tab that hosts
+a direct room opens a fresh host room there. Leaving a room clears the room and
+carrier parameters; `?server=` stays. The host's tab remembers its direct room
+separately; the URL itself is a join link for others.
 
 ## Carriers (who carries the match)
 

@@ -21,7 +21,7 @@ import {
   tunnelJoinLink,
 } from '../net/server';
 import { isLoopback, peerPage, roomUrl, sameServer, serverPage } from '../net/share';
-import { forcedDirect, hostRoomKind, setHostRoomKind, type RoomKind } from '../net/session';
+import { hostRoomKind, setHostRoomKind, type RoomKind } from '../net/session';
 import type { PeerReport, TransportReport } from '../net/net';
 import { BadgeOrbit } from './badge';
 import { notify } from './notify';
@@ -193,7 +193,7 @@ export class Lobby {
     this.presence = el<HTMLDivElement>('lobby-presence');
     this.host = el<HTMLButtonElement>('lobby-host');
     this.hostKindNote = el('lobby-host-kind');
-    this.hostKindNote.textContent = 'Direct room: this browser hosts the match.';
+    this.hostKindNote.textContent = 'HOST A GAME hosts the match in this browser.';
     this.roomInput = el<HTMLInputElement>('lobby-room-input');
     this.joinRoom = el<HTMLButtonElement>('lobby-join-room');
     this.spectate = el<HTMLInputElement>('lobby-spectate');
@@ -335,10 +335,6 @@ export class Lobby {
   }
 
   private setHostKind(kind: RoomKind): void {
-    if (forcedDirect() && kind === 'server') {
-      notify('this link forces a direct peer room', 'neutral');
-      return;
-    }
     setHostRoomKind(kind);
     this.renderLobby();
   }
@@ -1018,10 +1014,6 @@ export class Lobby {
     this.hostKindNote.hidden = hostKind === 'server';
     this.kindServer.classList.toggle('on', hostKind === 'server');
     this.kindDirect.classList.toggle('on', hostKind === 'peer');
-    this.kindServer.disabled = forcedDirect();
-    this.kindServer.title = forcedDirect()
-      ? 'This link forces a direct peer room'
-      : 'Host the room on the game server';
     this.renderPeers();
 
     if (!inRoom || !s || !state) {

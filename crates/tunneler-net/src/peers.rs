@@ -19,6 +19,10 @@ impl PeerRooms {
         self.seen.insert(code.to_string(), now);
     }
 
+    pub fn remove(&mut self, code: &str) {
+        self.seen.remove(code);
+    }
+
     /// Live codes, sorted, dropping entries not refreshed within `TTL`.
     pub fn live(&mut self, now: Instant) -> Vec<String> {
         self.seen

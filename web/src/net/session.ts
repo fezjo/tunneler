@@ -14,18 +14,23 @@ interface RoomTarget {
 }
 
 const HOST_KIND_KEY = 'tunneler.host-kind';
-
-export function forcedDirect(): boolean {
-  return new URLSearchParams(location.search).get('direct') === '1';
-}
+const HOST_ROOM_KEY = 'tunneler.host-room';
 
 export function hostRoomKind(): RoomKind {
-  if (forcedDirect()) return 'peer';
   return sessionStorage.getItem(HOST_KIND_KEY) === 'peer' ? 'peer' : 'server';
 }
 
 export function setHostRoomKind(kind: RoomKind): void {
   sessionStorage.setItem(HOST_KIND_KEY, kind);
+}
+
+export function hostRoomId(): string {
+  return sessionStorage.getItem(HOST_ROOM_KEY) ?? '';
+}
+
+export function setHostRoomId(room: string | null): void {
+  if (room) sessionStorage.setItem(HOST_ROOM_KEY, room.toUpperCase());
+  else sessionStorage.removeItem(HOST_ROOM_KEY);
 }
 
 export function roomTarget(

@@ -158,7 +158,7 @@ impl Server {
             .route("/health", get(|| async { "ok" }))
             .route("/rooms", get(list_rooms))
             .route("/entrants", get(list_entrants))
-            .route("/rooms/peer", post(peer_register))
+            .route("/rooms/peer", post(peer_register).delete(peer_unregister))
             .route("/lan/rooms", get(lan_list).post(lan_register))
             .route("/signal", get(crate::signal::handler))
             .route("/ice", get(ice_config))
@@ -336,6 +336,17 @@ async fn peer_register(
         .lock()
         .await
         .register(&code, Instant::now());
+    StatusCode::NO_CONTENT
+}
+
+async fn peer_unregister(
+    State(server): State<Arc<Server>>,
+    Json(body): Json<PeerRegistration>,
+) -> StatusCode {
+    let Some(code) = room::normalize_code(&body.code) else {
+        return StatusCode::BAD_REQUEST;
+    };
+    server.peer_rooms.lock().await.remove(&code);
     StatusCode::NO_CONTENT
 }
 

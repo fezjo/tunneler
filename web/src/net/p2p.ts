@@ -18,6 +18,7 @@ const RETRY_MS = 2000;
 const RETRY_LIMIT = 3;
 const SIGNAL_RETRY_MS = 2000;
 const HOST_RETURN_MS = 20_000;
+const JOIN_TIMEOUT_MS = 15_000;
 
 /// One WebRTC edge to another player, over a single reliable ordered channel
 /// carrying the authoritative stream and the joiner's messages.
@@ -63,6 +64,8 @@ export class P2p extends Transport {
   private chain: Promise<void> = Promise.resolve();
   private closed = false;
   private hostLost: number | null = null;
+  private joinTimer: number | null = null;
+  private hostStarted = false;
   private joinLocals = 1;
   private base?: string;
 
@@ -87,14 +90,30 @@ export class P2p extends Transport {
     this.base = base;
     this.pending.length = 0;
     this.events.status('connecting');
+    if (this.joinTimer !== null) clearTimeout(this.joinTimer);
+    this.joinTimer = null;
+    if (role === 'join') {
+      this.joinTimer = window.setTimeout(() => {
+        this.joinTimer = null;
+        if (!this.closed && this.role === 'join') {
+          this.events.status('rejected', 'the direct host did not answer');
+        }
+      }, JOIN_TIMEOUT_MS);
+    }
     if (role === 'host') {
       this.host = new RoomHost(this.room, Math.floor(Math.random() * 0xffffffff), proboj);
-      for (const entry of decodeBatch(this.host.join_as(null, this.joinLocals))) {
-        this.deliver(entry.msg);
-      }
-      this.ticker.start();
+      this.hostStarted = false;
     }
     void this.setup();
+  }
+
+  private startHost(): void {
+    if (this.hostStarted || !this.host) return;
+    this.hostStarted = true;
+    for (const entry of decodeBatch(this.host.join_as(null, this.joinLocals))) {
+      this.deliver(entry.msg);
+    }
+    this.ticker.start();
   }
 
   private async setup(): Promise<void> {
@@ -106,6 +125,7 @@ export class P2p extends Transport {
         void this.onHandshake(from, frame).catch((err) => console.error(err)),
       open: () => {
         if (this.role !== 'host') return;
+        this.startHost();
         for (const edge of this.edges.values()) {
           if (edge.channel?.readyState !== 'open') void edge.link.offer();
         }
@@ -189,6 +209,10 @@ export class P2p extends Transport {
   private edgeOpen(link: PeerLink): void {
     const edge = this.edges.get(link.id);
     if (!edge || edge.link !== link) return;
+    if (this.joinTimer !== null) {
+      clearTimeout(this.joinTimer);
+      this.joinTimer = null;
+    }
     edge.channel = link.channel;
     this.retries.delete(edge.id);
     this.clearHostLost();
@@ -243,6 +267,8 @@ export class P2p extends Transport {
 
   close(): void {
     this.clearHostLost();
+    if (this.joinTimer !== null) clearTimeout(this.joinTimer);
+    this.joinTimer = null;
     this.ticker.stop();
     if (this.poll !== null) clearInterval(this.poll);
     this.poll = null;
